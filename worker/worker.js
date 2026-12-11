@@ -35,6 +35,7 @@ function score(item, qWords) {
   const ci = GOOD_CHANNELS.findIndex(c => ch.includes(c));
   if (ci >= 0) s += 50 - ci;                                  // kända karaokekanaler först
   if (/karaoke/.test(ch)) s += 15;                            // okända kanaler med "karaoke" i namnet
+  if (/ - topic$/.test(ch)) s -= 40;                          // YouTubes autokanaler: stillbild utan text att sjunga efter
   for (const w of GOOD_WORDS) if (title.includes(w)) s += 6;
   for (const w of BAD_WORDS) if (title.includes(w)) s -= 25;
   const hits = qWords.filter(w => title.includes(w)).length;  // låtens namn ska finnas i titeln
