@@ -1,4 +1,4 @@
-# Sjung! – karaoke på iPaden
+﻿# Sjung! – karaoke på iPaden
 
 Karaokeapp för iPad. Den söker karaokeversioner på YouTube och spelar dem i appen. Den har en kö så att flera kan turas om, och favoriterna sparas på servern.
 Ljudet går från iPaden till mixern. Appen använder aldrig mikrofonen.
@@ -7,7 +7,7 @@ Upplägget är samma som i pianoappen (`pianolararen`).
 
 | Del | Var |
 |---|---|
-| App | `index.html`, en enda fil utan ramverk. GitHub Pages: https://marcuslundh-gif.github.io/karaoke/ |
+| App | `index.html`, en enda fil utan ramverk. GitHub Pages: https://marcuslundh-gif.github.io/Karaoke/ |
 | Hemskärm | `manifest.webmanifest`, `sw.js` (startar snabbt), `icon-*.png` |
 | Server | `worker/worker.js` (Cloudflare Worker `karaoke-sok`): https://karaoke-sok.peacefulpiano.workers.dev |
 | Lagring | Cloudflare KV, bindning `KV` (id i `worker/wrangler.toml`): sökcache, favoriter, trasiga videor, kvoträknare |
