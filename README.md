@@ -52,3 +52,18 @@ För att testa mot en lokal Worker (`npx wrangler dev` i `worker/`), skriv i kon
 - iPaden hämtar kön var 3:e sekund och mobilerna var 5:e, men bara när skärmen är på. Gratisnivån ger 100 000 anrop per dygn.
 - ⭐ på en rad i kön sparar låten hos den som sjunger den. På sök- och favoritkorten sparas den hos personen som är vald under ⭐ Favoriter (på mobilen: du själv).
 - QR-koden ritas av `qrcode.js` (Kazuhiko Arase, MIT-licens), som ligger i repot. Inga externa anrop görs.
+
+## Under låten
+
+- **⛶ Helskärm** gömmer knapparna så att bara videon syns, och knappen ⤡ tar tillbaka dem. I Safari begärs också riktig helskärm (fungerar på iPad, inte på iPhone). Hemskärmsappen fyller redan skärmen.
+- **Nedräkning:** efter ▶ startar videon tyst bakom "Gör dig redo, Elsa! 3-2-1", eftersom Safari bara tillåter start i själva trycket. Vid noll spolas den till början och ljudet slås på. Om ljudet ändå är av visar appen "Tryck på högtalaren i videon".
+- **Namnskylt** med bild de första 10 sekunderna och **"Nästa: …"** de sista 25 sekunderna.
+- **Rättvis turordning** (standard: på, kan ändras under ⚙️): en ny låt hamnar efter sista låten i samma "varv", så att alla får sjunga i tur och ordning.
+- **Publikens stjärnor:** när en låt är slut kan iPaden och alla mobiler ge 1–3 ⭐ i 20 sekunder. Sedan visas snittet med konfetti, och nästa låt står på tur.
+
+## Bilder på personerna
+
+- Bilden väljs under ⚙️ → 📷. Den skalas ner på enheten till 256×256 px (JPEG, cirka 20 kB) och sparas i sällskapets Durable Object, aldrig i git.
+- Alla som har sällskapets kod eller länk kan se bilderna, men ingen annan.
+- Standardkoden står i den öppna källkoden, och därför tar servern inte emot bilder under den koden. Första gången någon lägger till en bild skapar appen en hemlig kod (`k-` och 16 slumpade tecken) och flyttar dit personer, kö och favoriter. Mobilerna behöver då skanna den nya QR-koden.
+- När en person tas bort tas bilden också bort.
