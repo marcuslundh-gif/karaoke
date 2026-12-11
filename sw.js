@@ -1,7 +1,7 @@
-// Service worker: gör att appen startar direkt från hemskärmen, även med dåligt wifi.
+﻿// Service worker: gör att appen startar direkt från hemskärmen, även med dåligt wifi.
 // Bara appens egna filer cachas. Sökning, favoriter och YouTube går alltid mot nätet.
 // Ändra VERSION när appen ändras, så att iPaden hämtar den nya versionen.
-const VERSION = "sjung-1";
+const VERSION = "sjung-2";
 const FILES = ["./", "index.html", "manifest.webmanifest", "icon-180.png", "icon-512.png"];
 
 self.addEventListener("install", e => {

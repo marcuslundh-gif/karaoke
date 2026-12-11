@@ -412,12 +412,16 @@ function startSong() {
   // Om Safari ändå inte släpper igenom starten: be barnet trycka på själva videon.
   clearTimeout(playTimer);
   playTimer = setTimeout(() => {
-    const s = yt.getPlayerState && yt.getPlayerState();
-    if (s !== YT.PlayerState.PLAYING && s !== YT.PlayerState.BUFFERING) $("#hint").hidden = false;
-  }, 2500);
+    // Under reklam rapporterar spelaren "ej startad" men tiden går, så tiden avgör om något spelas.
+    const s = yt.getPlayerState && yt.getPlayerState(), t = (yt.getCurrentTime && yt.getCurrentTime()) || 0;
+    if (s !== YT.PlayerState.PLAYING && s !== YT.PlayerState.BUFFERING && t < 0.1) {
+      $("#hint").hidden = false;
+      playTimer = setTimeout(() => $("#hint").hidden = true, 8000);
+    }
+  }, 3000);
 }
 function onState(e) {
-  if (e.data === YT.PlayerState.PLAYING) $("#hint").hidden = true;
+  if (e.data === YT.PlayerState.PLAYING || e.data === YT.PlayerState.BUFFERING) $("#hint").hidden = true;
   if (e.data === YT.PlayerState.ENDED) nextSong();
 }
 function nextSong() {
