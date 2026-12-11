@@ -7,11 +7,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Sjung!">
+<meta name="apple-mobile-web-app-title" content="Your Karaoke">
 <meta name="theme-color" content="#2a1650">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Sjung!</title>
+<title>Your Karaoke - Sjung!</title>
 <style>
   :root {
     --bg: #2a1650; --panel: #3b2170; --card: #48297f; --text: #fff; --soft: #d9ccf5;
@@ -31,6 +31,8 @@
   /* Huvudmenyn: tre flikar, inga undermenyer */
   header { display: flex; gap: 12px; align-items: center; padding: 14px 18px; position: sticky; top: 0; z-index: 5; background: rgba(42,22,80,.92); backdrop-filter: blur(8px); }
   .logo { font-size: 30px; font-weight: 800; margin-right: auto; white-space: nowrap; }
+  .logo span { color: var(--yellow); }
+  @media (max-width: 1000px) { .logo span { display: none; } }
   .tab { background: var(--panel); font-weight: 700; font-size: 22px; min-height: 64px; }
   .tab[aria-selected="true"] { background: var(--yellow); color: #2a1650; }
   .tab .n { display: inline-block; min-width: 1.6em; border-radius: 99px; background: var(--pink); color: #fff; font-size: 18px; padding: 0 6px; margin-left: 4px; }
@@ -117,7 +119,7 @@
 </head>
 <body>
 <header>
-  <div class="logo">🎤 Sjung!</div>
+  <div class="logo">🎤 Your Karaoke <span>– Sjung!</span></div>
   <button class="tab" data-view="sok" aria-selected="true">🔍 Sök</button>
   <button class="tab" data-view="ko">🎶 Kö <span class="n" id="qn" hidden>0</span></button>
   <button class="tab" data-view="fav">⭐ Favoriter</button>

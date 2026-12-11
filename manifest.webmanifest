@@ -1,6 +1,6 @@
 {
-  "name": "Sjung! Karaoke",
-  "short_name": "Sjung!",
+  "name": "Your Karaoke - Sjung!",
+  "short_name": "Your Karaoke",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -1,4 +1,4 @@
-﻿# Sjung! – karaoke på iPaden
+# Your Karaoke - Sjung!
 
 Karaokeapp för iPad. Den söker karaokeversioner på YouTube och spelar dem i appen. Den har en kö så att flera kan turas om, och favoriterna sparas på servern.
 Ljudet går från iPaden till mixern. Appen använder aldrig mikrofonen.
