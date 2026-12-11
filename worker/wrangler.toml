@@ -1,0 +1,8 @@
+﻿name = "karaoke-sok"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+# Sökcache, favoriter, trasiga videor och kvoträknare. YouTube-nyckeln ligger som secret (YT_KEY), inte här.
+[[kv_namespaces]]
+binding = "KV"
+id = "70844f39b8784924bf372fa66a298674"
