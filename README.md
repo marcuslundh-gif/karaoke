@@ -7,7 +7,7 @@ Upplägget är samma som i pianoappen (`pianolararen`).
 
 | Del | Var |
 |---|---|
-| App | `index.html`, en enda fil utan ramverk. GitHub Pages: https://marcuslundh-gif.github.io/Karaoke/ |
+| App | `index.html`, en enda fil utan ramverk. GitHub Pages: https://marcuslundh-gif.github.io/karaoke/ |
 | Hemskärm | `manifest.webmanifest`, `sw.js` (startar snabbt), `icon-*.png` |
 | Server | `worker/worker.js` (Cloudflare Worker `karaoke-sok`): https://karaoke-sok.peacefulpiano.workers.dev |
 | Lagring | Cloudflare KV, bindning `KV` (id i `worker/wrangler.toml`): sökcache, favoriter, trasiga videor, kvoträknare |
