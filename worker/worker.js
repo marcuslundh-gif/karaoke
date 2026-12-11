@@ -4,8 +4,11 @@
 //
 // Vägar:
 //   GET  /sok?q=<låt>         karaokeversioner, bästa först
-//   GET  /fav/<kod>           familjens favoriter
-//   POST /fav/<kod>           spara favoriter (hela listan, med tidsstämplar så att två enheter kan slås ihop)
+//   GET  /rum/<kod>?rev=N     sällskapets kö och personer (svarar {same:true} om inget ändrats sedan rev N)
+//   POST /rum/<kod>/ko        ändra kön: {op:"add"|"front", item, who} | {op:"remove"|"up"|"next", qid}
+//   POST /rum/<kod>/personer  {op:"add"|"remove", name}
+//   GET  /rum/<kod>/fav/<namn>   en persons favoriter
+//   POST /rum/<kod>/fav/<namn>   {item} växlar favorit av/på
 //   POST /trasig/<videoId>    appen rapporterar en video som inte gick att spela (fel 101/150 m.fl.)
 
 const DAY = 86400;
@@ -93,25 +96,75 @@ async function search(q, env, json) {
   return json({ ok: true, cached: false, items: clean(items) });
 }
 
-// Favoriter: { items: { <videoId>: { title, channel, thumb, t, del? } } }. Senaste tidsstämpeln per video vinner,
-// så en borttagning på iPaden och ett tillägg i Safari krockar inte.
-function mergeFav(a, b) {
-  const out = { ...((a && a.items) || {}) };
-  for (const [id, v] of Object.entries((b && b.items) || {})) if (!out[id] || (v.t || 0) > (out[id].t || 0)) out[id] = v;
-  return { items: out };
-}
+/* ---------- Sällskap (Durable Object) ----------
+   Ett objekt per sällskapskod. Allt för sällskapet ligger på ett ställe och varje anrop körs i tur och ordning,
+   så fem mobiler som lägger till samtidigt tappar inga låtar (KV kan ta 60 s att synka och tål 1 skrivning/s per nyckel). */
+const MAX_QUEUE = 100, MAX_PEOPLE = 20, MAX_FAV = 300;
+const cleanName = s => String(s || "").replace(/[<>]/g, "").trim().slice(0, 14);
+const cleanItem = v => v && /^[A-Za-z0-9_-]{11}$/.test(v.id) ? {
+  id: v.id, title: String(v.title || "").slice(0, 200), channel: String(v.channel || "").slice(0, 100),
+  thumb: /^https:\/\/i\.ytimg\.com\//.test(v.thumb) ? String(v.thumb).slice(0, 200) : "", good: !!v.good,
+} : null;
 
-async function favorites(req, env, code, json) {
-  if (!/^[a-z0-9-]{6,40}$/.test(code)) return json({ ok: false, error: "bad code" }, 400);
-  const key = "fav:" + code, stored = await env.KV.get(key, "json");
-  if (req.method === "GET") return json({ ok: true, doc: stored || { items: {} } });
-  if (req.method !== "POST") return json({ ok: false }, 405);
-  const body = await req.text();
-  if (body.length > 200000) return json({ ok: false, error: "too big" }, 413);
-  let doc; try { doc = JSON.parse(body); } catch { return json({ ok: false, error: "bad json" }, 400); }
-  const merged = mergeFav(stored, doc);
-  await env.KV.put(key, JSON.stringify(merged));
-  return json({ ok: true, doc: merged });
+export class Room {
+  constructor(ctx) { this.st = ctx.storage; }
+
+  async state() {
+    const [queue, people, rev] = await Promise.all([this.st.get("queue"), this.st.get("people"), this.st.get("rev")]);
+    return { queue: queue || [], people: people || [], rev: rev || 0 };
+  }
+  async save(s) { s.rev++; await this.st.put({ queue: s.queue, people: s.people, rev: s.rev }); return s; }
+
+  async fetch(req) {
+    const url = new URL(req.url), parts = url.pathname.split("/").filter(Boolean); // ["rum", kod, ...]
+    const out = o => new Response(JSON.stringify(o), { headers: { "Content-Type": "application/json" } });
+    const bad = msg => new Response(JSON.stringify({ ok: false, error: msg }), { status: 400, headers: { "Content-Type": "application/json" } });
+    let body = {};
+    if (req.method === "POST") { try { body = JSON.parse((await req.text()).slice(0, 20000)); } catch { return bad("bad json"); } }
+    const s = await this.state();
+
+    if (parts.length === 2) {                       // GET /rum/<kod>
+      if (url.searchParams.has("rev") && +url.searchParams.get("rev") === s.rev) return out({ ok: true, same: true, rev: s.rev });
+      return out({ ok: true, ...s });
+    }
+
+    if (parts[2] === "ko" && req.method === "POST") {
+      const i = s.queue.findIndex(q => q.qid === body.qid);
+      if (body.op === "add" || body.op === "front") {
+        const item = cleanItem(body.item); if (!item) return bad("bad item");
+        if (s.queue.length >= MAX_QUEUE) return bad("full");
+        const entry = { ...item, qid: crypto.randomUUID().slice(0, 8), who: cleanName(body.who) };
+        body.op === "add" ? s.queue.push(entry) : s.queue.unshift(entry);
+      } else if (body.op === "remove" || body.op === "next") {
+        // "next" tar bara bort låten om den fortfarande ligger först, så två tryck på Nästa hoppar inte över två låtar.
+        if (i >= 0 && (body.op === "remove" || i === 0)) s.queue.splice(i, 1);
+      } else if (body.op === "up") {
+        if (i > 0) [s.queue[i - 1], s.queue[i]] = [s.queue[i], s.queue[i - 1]];
+      } else return bad("bad op");
+      return out({ ok: true, ...(await this.save(s)) });
+    }
+
+    if (parts[2] === "personer" && req.method === "POST") {
+      const name = cleanName(body.name); if (!name) return bad("bad name");
+      const has = s.people.some(p => p.toLowerCase() === name.toLowerCase());
+      if (body.op === "add" && !has) { if (s.people.length >= MAX_PEOPLE) return bad("full"); s.people.push(name); }
+      if (body.op === "remove") s.people = s.people.filter(p => p.toLowerCase() !== name.toLowerCase());
+      return out({ ok: true, ...(await this.save(s)) });
+    }
+
+    if (parts[2] === "fav" && parts[3]) {
+      const key = "fav:" + cleanName(decodeURIComponent(parts[3])).toLowerCase();
+      let list = (await this.st.get(key)) || [];
+      if (req.method === "POST") {
+        const item = cleanItem(body.item); if (!item) return bad("bad item");
+        const had = list.some(v => v.id === item.id);
+        list = had ? list.filter(v => v.id !== item.id) : [item, ...list].slice(0, MAX_FAV);
+        await this.st.put(key, list);
+      }
+      return out({ ok: true, items: list });
+    }
+    return bad("unknown");
+  }
 }
 
 async function reportBroken(env, id, json) {
@@ -136,8 +189,13 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { headers: cors });
     if (!env.KV) return json({ ok: false, error: "no storage" }, 500);
 
-    const fav = url.pathname.match(/^\/fav\/([^/]+)\/?$/);
-    if (fav) return favorites(req, env, decodeURIComponent(fav[1]).toLowerCase(), json);
+    const room = url.pathname.match(/^\/rum\/([^/]+)/);
+    if (room) {
+      const code = decodeURIComponent(room[1]).toLowerCase();
+      if (!/^[a-z0-9-]{6,40}$/.test(code)) return json({ ok: false, error: "bad code" }, 400);
+      const r = await env.ROOM.get(env.ROOM.idFromName(code)).fetch(req);
+      return new Response(r.body, { status: r.status, headers: { ...cors, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
+    }
     const broken = url.pathname.match(/^\/trasig\/([^/]+)\/?$/);
     if (broken && req.method === "POST") return reportBroken(env, broken[1], json);
     if (url.pathname === "/sok") {

@@ -2,7 +2,16 @@
 main = "worker.js"
 compatibility_date = "2026-12-01"
 
-# Sökcache, favoriter, trasiga videor och kvoträknare. YouTube-nyckeln ligger som secret (YT_KEY), inte här.
+# Sökcache, trasiga videor och kvoträknare. YouTube-nyckeln ligger som secret (YT_KEY), inte här.
 [[kv_namespaces]]
 binding = "KV"
 id = "70844f39b8784924bf372fa66a298674"
+
+# Ett Durable Object per sällskap: kö, personer och favoriter per person (SQLite, ingår i gratisnivån).
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]

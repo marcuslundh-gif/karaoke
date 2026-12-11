@@ -10,7 +10,7 @@ Upplägget är samma som i pianoappen (`pianolararen`).
 | App | `index.html`, en enda fil utan ramverk. GitHub Pages: https://marcuslundh-gif.github.io/karaoke/ |
 | Hemskärm | `manifest.webmanifest`, `sw.js` (startar snabbt), `icon-*.png` |
 | Server | `worker/worker.js` (Cloudflare Worker `karaoke-sok`): https://karaoke-sok.peacefulpiano.workers.dev |
-| Lagring | Cloudflare KV, bindning `KV` (id i `worker/wrangler.toml`): sökcache, favoriter, trasiga videor, kvoträknare |
+| Lagring | Cloudflare KV, bindning `KV` (id i `worker/wrangler.toml`): sökcache, trasiga videor, kvoträknare. Durable Object `Room`, ett per sällskap: kö, personer, favoriter per person |
 | YouTube-nyckel | Ligger **bara** som Cloudflare-secret `YT_KEY`. Den finns aldrig i koden eller i git. |
 
 ## Köra lokalt
@@ -44,6 +44,11 @@ För att testa mot en lokal Worker (`npx wrangler dev` i `worker/`), skriv i kon
 - Spelaren körs i YouTubes utökade integritetsläge (`youtube-nocookie.com`). Reklam kan visas och får inte blockeras.
 - Ljudet startar bara efter ett tryck i Safari. Därför börjar varje låt med en stor ▶-knapp.
 
-## Favoriter och familjekod
+## Sällskap: iPaden är scenen, mobilerna är fjärrkontroller
 
-Favoriterna sparas under en familjekod i KV, och koden ändras under ⚙️. Safari och hemskärmsappen har var sin lokala lagring, och därför ligger favoriterna på servern.
+- Ett sällskap har en kod, standardkoden är `lundh-karaoke-4b7e21` (ändras under ⚙️). Kön, personerna och varje persons favoriter ligger i ett Durable Object för den koden. Därför syns ändringar direkt och inga samtidiga tillägg försvinner. KV kan ta 60 s eller mer att synka och tål bara 1 skrivning per sekund och nyckel.
+- iPaden visar en QR-kod under 🎶 Kö. Länken är `https://marcuslundh-gif.github.io/karaoke/?rum=<kod>`. Den som öppnar den blir fjärrkontroll, får frågan "Vem är du?" och kan sedan söka, lägga till låtar med sitt namn och spara egna favoriter. Länken kan skickas vidare med 📤 Dela.
+- Vilken roll enheten har (scen eller fjärrkontroll) ändras under ⚙️. Bara scenen spelar låtar.
+- iPaden hämtar kön var 3:e sekund och mobilerna var 5:e, men bara när skärmen är på. Gratisnivån ger 100 000 anrop per dygn.
+- ⭐ på en rad i kön sparar låten hos den som sjunger den. På sök- och favoritkorten sparas den hos personen som är vald under ⭐ Favoriter (på mobilen: du själv).
+- QR-koden ritas av `qrcode.js` (Kazuhiko Arase, MIT-licens), som ligger i repot. Inga externa anrop görs.

@@ -34,6 +34,7 @@
   .logo span { color: var(--yellow); }
   @media (max-width: 1000px) { .logo span { display: none; } }
   .tab { background: var(--panel); font-weight: 700; font-size: 22px; min-height: 64px; }
+  .tab i { font-style: normal; }
   .tab[aria-selected="true"] { background: var(--yellow); color: #2a1650; }
   .tab .n { display: inline-block; min-width: 1.6em; border-radius: 99px; background: var(--pink); color: #fff; font-size: 18px; padding: 0 6px; margin-left: 4px; }
   .tab .n[hidden] { display: none; }
@@ -111,18 +112,54 @@
   .setrow { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 8px 0 18px; }
   .setrow .x { background: var(--card); }
   label.small { color: var(--soft); font-size: 16px; display: block; margin-top: 8px; }
+  /* Sällskap: vem är jag, dela, QR */
+  .me { background: var(--pink); font-weight: 800; min-height: 56px; white-space: nowrap; }
+  .me[hidden] { display: none; }
+  .share { display: flex; gap: 20px; align-items: center; background: var(--panel); border-radius: var(--r); padding: 16px; margin: 0 0 16px; }
+  .share .qr { width: 150px; height: 150px; flex: none; background: #fff; border-radius: 12px; padding: 6px; }
+  .share .qr svg { width: 100%; height: 100%; display: block; }
+  .share .txt { flex: 1; color: var(--soft); }
+  .share .txt b { color: var(--text); display: block; font-size: 24px; margin-bottom: 4px; }
+  .sharebtn { background: var(--blue); font-weight: 800; margin-top: 10px; }
+  .remote-note { background: var(--panel); border-radius: var(--r); padding: 14px 18px; margin: 8px 0 16px; color: var(--soft); display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .people { display: flex; gap: 10px; flex-wrap: wrap; margin: 8px 0 16px; }
+  .people button { background: var(--panel); font-weight: 800; }
+  .people button.on { background: var(--pink); }
+  .row .star { width: 56px; }
+  .newname { display: flex; gap: 10px; margin-bottom: 16px; }
+  .newname input { flex: 1; min-width: 0; }
+  .role button { background: var(--card); }
+  .role button.on { background: var(--green); font-weight: 800; }
   @media (max-width: 700px) {
     .logo { font-size: 24px; } .tab { font-size: 18px; padding: 0 12px; } header { gap: 8px; padding: 10px; }
     .row .thumb { width: 96px; }
+    .share .qr { width: 110px; height: 110px; }
+  }
+  /* Mobil: flikarna får hela bredden */
+  @media (max-width: 600px) {
+    body { font-size: 18px; }
+    .logo { display: none; }
+    header { gap: 6px; }
+    .tab { flex: 1; font-size: 13px; padding: 4px 2px; min-height: 60px; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; position: relative; }
+    .tab i { font-style: normal; font-size: 22px; }
+    .tab .n { position: absolute; top: 2px; right: 4px; font-size: 13px; }
+    .me { padding: 0 10px; font-size: 15px; max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
+    .gear { min-width: 40px; padding: 0 4px; }
+    main { padding: 6px 10px 40px; }
+    .grid { grid-template-columns: 1fr; }
+    form.search input { font-size: 20px; height: 60px; } form.search button { height: 60px; font-size: 20px; padding: 0 18px; }
+    .row { gap: 8px; } .row .num { width: 26px; font-size: 22px; } .row .thumb { display: none; }
+    .row button { min-width: 48px; padding: 0 8px; }
   }
 </style>
 </head>
 <body>
 <header>
   <div class="logo">🎤 Your Karaoke <span>– Sjung!</span></div>
-  <button class="tab" data-view="sok" aria-selected="true">🔍 Sök</button>
-  <button class="tab" data-view="ko">🎶 Kö <span class="n" id="qn" hidden>0</span></button>
-  <button class="tab" data-view="fav">⭐ Favoriter</button>
+  <button class="tab" data-view="sok" aria-selected="true"><i>🔍</i> Sök</button>
+  <button class="tab" data-view="ko"><i>🎶</i> Kö <span class="n" id="qn" hidden>0</span></button>
+  <button class="tab" data-view="fav"><i>⭐</i> Favoriter</button>
+  <button class="me" id="me" hidden></button>
   <button class="gear" id="gear" aria-label="Inställningar">⚙️</button>
 </header>
 
@@ -152,50 +189,96 @@
   </div>
 </div>
 
+<!-- Ett ark för alla "välj person"-frågor: vem sjunger, vem är du, vems favorit -->
 <div class="sheet" id="who" hidden><div>
-  <h2>Vem ska sjunga?</h2>
+  <h2 id="whotitle">Vem ska sjunga?</h2>
   <div class="names" id="whonames"></div>
+  <div class="newname"><input id="whonew" placeholder="Nytt namn" maxlength="14" enterkeyhint="done"><button class="add" id="whoadd">＋ Lägg till</button></div>
   <button class="cancel" id="whocancel">Avbryt</button>
 </div></div>
 
 <div class="sheet" id="settings" hidden><div>
   <h2>Inställningar</h2>
-  <label class="small">Vilka sjunger? (visas när en låt läggs i kön)</label>
+  <label class="small">Den här enheten är…</label>
+  <div class="setrow role" id="role">
+    <button data-role="scen">🎤 Scenen (spelar låtarna)</button>
+    <button data-role="mobil">📱 Fjärrkontroll</button>
+  </div>
+  <label class="small">Vilka är med? (tryck för att ta bort)</label>
   <div class="setrow" id="singerlist"></div>
   <div class="setrow"><input id="newsinger" placeholder="Namn" maxlength="14"><button class="add" id="addsinger">Lägg till</button></div>
-  <label class="small">Familjekod (samma kod på alla enheter = samma favoriter)</label>
+  <label class="small">Sällskapets kod (samma kod = samma kö och favoriter)</label>
   <div class="setrow"><input id="famcode" maxlength="40"><button class="add" id="savecode">Spara</button></div>
+  <div class="setrow"><button class="sharebtn" id="setshare">📤 Dela länken</button></div>
   <button class="cancel" id="setclose">Klar</button>
 </div></div>
 
 <div id="toast"></div>
 
+<script src="qrcode.js"></script>
 <script>
 "use strict";
-/* ---------- Inställningar och lagring ---------- */
-// Servern (Cloudflare Worker) håller YouTube-nyckeln. Kan skrivas över med localStorage "k_weburl" vid lokal test.
+/* ---------- Grundinställningar ---------- */
+// Servern (Cloudflare Worker) håller YouTube-nyckeln och sällskapets kö. Kan skrivas över med localStorage "k_weburl" vid lokal test.
 const LS = {
   get(k, d) { try { const v = localStorage.getItem("k_" + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem("k_" + k, JSON.stringify(v)); } catch {} },
 };
 const API = (LS.get("weburl", "") || "https://karaoke-sok.peacefulpiano.workers.dev").replace(/\/$/, "");
-const DEMO = new URLSearchParams(location.search).has("demo");   // ?demo = testa utan server
-let famCode = LS.get("famcode", "lundh-karaoke-4b7e21");
-let queue = LS.get("queue", []);          // queue[0] är låten som spelas/står på tur
-let favs = LS.get("fav", { items: {} });  // { items: { id: {title, channel, thumb, t, del?} } }
-let singers = LS.get("singers", []);
-let recent = LS.get("recent", []);
-let lastResults = [];
+const params = new URLSearchParams(location.search);
+const DEMO = params.has("demo");                 // ?demo = testlåtar i stället för YouTube-sökning
+const CODE_RE = /^[a-z0-9-]{6,40}$/;
+
+// Sällskapet väljs av länken (?rum=kod). Den som kommer via en delad länk blir fjärrkontroll, annars scen.
+const linkRoom = (params.get("rum") || "").toLowerCase();
+if (CODE_RE.test(linkRoom)) { LS.set("famcode", linkRoom); if (LS.get("role", null) === null) LS.set("role", "mobil"); }
+let room = LS.get("famcode", "lundh-karaoke-4b7e21");
+let role = LS.get("role", "scen");
+let me = LS.get("me", "");                       // fjärrkontrollens person
+let favWho = LS.get("favwho", "");               // vems favoriter som visas/stjärnmärks
+let recent = LS.get("recent", []), lastSearch = "";
+let rs = { queue: [], people: [], rev: -1 };     // sällskapets läge från servern
+const favCache = {};                             // namn (gemener) -> [låtar]
+const isStage = () => role === "scen";
+const shareURL = () => location.origin + location.pathname + "?rum=" + encodeURIComponent(room);
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const saveQueue = () => { LS.set("queue", queue); renderBadge(); if (view === "ko") renderQueue(); };
+const sameName = (a, b) => String(a || "").toLowerCase() === String(b || "").toLowerCase();
 
 let toastTimer;
 function toast(text) {
   const t = $("#toast"); t.textContent = text; t.classList.add("show");
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
 }
+
+/* ---------- Server ---------- */
+async function api(path, body) {
+  const r = await fetch(API + "/rum/" + encodeURIComponent(room) + path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || "server");
+  return j;
+}
+const OFFLINE = "Ingen kontakt med servern. Kolla wifi och försök igen!";
+async function queueOp(body, okText) {
+  try { applyState(await api("/ko", body)); if (okText) toast(okText); return true; }
+  catch { toast(OFFLINE); return false; }
+}
+async function refresh() {
+  try { const j = await api("?rev=" + rs.rev); if (!j.same) applyState(j); } catch {}
+}
+function applyState(j) {
+  if (!j || !j.queue) return;
+  rs = { queue: j.queue, people: j.people, rev: j.rev };
+  renderBadge(); renderMe();
+  if (view === "ko") renderQueue();
+  if (view === "fav") renderFavs();
+  if (!$("#player").hidden) playerSync();
+  if (!isStage() && (!me || !rs.people.some(p => sameName(p, me)))) askMe();
+}
+// iPaden (scenen) frågar var 3:e sekund, mobilerna var 5:e. Inget skickas när skärmen är släckt eller appen ligger i bakgrunden.
+setInterval(() => { if (!document.hidden) refresh(); }, isStage() ? 3000 : 5000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 
 /* ---------- Flikar ---------- */
 let view = "sok";
@@ -208,28 +291,118 @@ function show(v) {
   scrollTo(0, 0);
 }
 document.querySelectorAll(".tab").forEach(b => b.onclick = () => show(b.dataset.view));
-function renderBadge() { const n = $("#qn"); n.hidden = !queue.length; n.textContent = queue.length; }
+function renderBadge() { const n = $("#qn"); n.hidden = !rs.queue.length; n.textContent = rs.queue.length; }
+function renderMe() { const b = $("#me"); b.hidden = isStage() || !me; b.textContent = "🙂 " + me; }
+$("#me").onclick = () => askMe(true);
+
+/* ---------- Välj person (ett ark för alla frågor) ---------- */
+let whoDone = null;
+function pickPerson(title, { all = false, cancel = true } = {}) {
+  return new Promise(resolve => {
+    $("#whotitle").textContent = title;
+    $("#whonames").innerHTML = rs.people.map((n, i) => `<button data-i="${i}">${esc(n)}</button>`).join("") + (all ? '<button data-i="-1">Alla 🎉</button>' : "");
+    $("#whocancel").hidden = !cancel;
+    $("#whonew").value = "";
+    whoDone = name => { whoDone = null; $("#who").hidden = true; resolve(name); };
+    $("#who").hidden = false;
+  });
+}
+$("#whonames").onclick = e => {
+  const b = e.target.closest("button"); if (!b || !whoDone) return;
+  const i = +b.dataset.i; whoDone(i < 0 ? "Alla" : rs.people[i]);
+};
+$("#whocancel").onclick = () => whoDone && whoDone(null);
+$("#whoadd").onclick = async () => {
+  const name = $("#whonew").value.trim().slice(0, 14); if (!name || !whoDone) return;
+  if (await addPerson(name)) whoDone(rs.people.find(p => sameName(p, name)) || name);
+};
+$("#whonew").onkeydown = e => { if (e.key === "Enter") $("#whoadd").click(); };
+async function addPerson(name) {
+  try { applyState(await api("/personer", { op: "add", name })); return true; } catch { toast(OFFLINE); return false; }
+}
+let askingMe = false;
+async function askMe(change) {
+  if (askingMe) return; askingMe = true;
+  const name = await pickPerson("Vem är du?", { cancel: !!change && !!me });
+  askingMe = false;
+  if (!name) return;
+  me = name; favWho = name; LS.set("me", me); LS.set("favwho", favWho); renderMe();
+  toast("Hej " + me + "! 👋");
+  if (view === "fav") renderFavs();
+}
+
+/* ---------- Favoriter per person ---------- */
+const favList = name => favCache[String(name || "").toLowerCase()];
+const isFav = (id, name) => (favList(name) || []).some(v => v.id === id);
+async function loadFavs(name) {
+  if (!name) return [];
+  try { const j = await api("/fav/" + encodeURIComponent(name)); favCache[name.toLowerCase()] = j.items; return j.items; }
+  catch { return favList(name) || []; }
+}
+// Vems stjärna: fjärrkontrollen = den som håller i mobilen, scenen = personen som är vald under Favoriter.
+async function starOwner() {
+  if (!isStage() && me && !favWho) favWho = me;
+  if (favWho && rs.people.some(p => sameName(p, favWho))) return favWho;
+  const name = await pickPerson("Vems favorit?");
+  if (name) { favWho = name; LS.set("favwho", favWho); }
+  return name;
+}
+async function toggleFav(v, owner) {
+  owner = owner || await starOwner(); if (!owner) return false;
+  try {
+    const j = await api("/fav/" + encodeURIComponent(owner), { item: pick(v) });
+    favCache[owner.toLowerCase()] = j.items;
+    toast(isFav(v.id, owner) ? `Sparad hos ${owner} ⭐` : `Borttagen från ${owner}s favoriter`);
+    return true;
+  } catch { toast(OFFLINE); return false; }
+}
+async function renderFavs() {
+  const el = $("#v-fav");
+  if (!favWho && me) favWho = me;
+  if (!favWho && rs.people.length) favWho = rs.people[0];
+  const chips = `<div class="people">${rs.people.map((n, i) => `<button data-p="${i}" class="${sameName(n, favWho) ? "on" : ""}">${esc(n)}</button>`).join("")}<button data-p="new">＋ Ny person</button></div>`;
+  if (!favWho) { el.innerHTML = chips + '<div class="msg"><b>⭐</b>Lägg till en person för att spara favoriter!</div>'; bindPeople(el); return; }
+  if (!favList(favWho)) el.innerHTML = chips + '<div class="msg">Hämtar favoriter…</div>';
+  bindPeople(el);
+  const list = await loadFavs(favWho);
+  el.innerHTML = chips + (list.length
+    ? `<h2>${esc(favWho)}s favoriter</h2><div class="grid">${list.map((v, i) => cardHTML(v, i, favWho)).join("")}</div>`
+    : `<div class="msg"><b>⭐</b>${esc(favWho)} har inga favoriter än. Tryck på ☆ vid en låt du gillar!</div>`);
+  bindPeople(el); bindCards(el.querySelector(".grid"), list);
+}
+function bindPeople(el) {
+  el.querySelector(".people").onclick = async e => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.p === "new") { const n = await pickPerson("Vem vill spara favoriter?"); if (!n) return; favWho = n; }
+    else favWho = rs.people[+b.dataset.p];
+    LS.set("favwho", favWho); renderFavs();
+  };
+}
 
 /* ---------- Kort ---------- */
-const isFav = id => !!(favs.items[id] && !favs.items[id].del);
-function cardHTML(v, i) {
+function cardHTML(v, i, owner) {
+  const on = isFav(v.id, owner || favWho);
   return `<div class="card">
     <div class="thumb" style="background-image:url('${esc(v.thumb)}')">${v.good ? '<span class="badge">★ Bra karaoke</span>' : ""}</div>
     <div class="meta"><div class="title">${esc(v.title)}</div><div class="chan">${esc(v.channel)}</div></div>
     <div class="acts">
-      <button class="play" data-act="play" data-i="${i}">▶ Sjung</button>
+      ${isStage() ? `<button class="play" data-act="play" data-i="${i}">▶ Sjung</button>` : ""}
       <button class="add" data-act="add" data-i="${i}">＋ Kö</button>
-      <button class="star ${isFav(v.id) ? "on" : ""}" data-act="fav" data-i="${i}" aria-label="Favorit">${isFav(v.id) ? "★" : "☆"}</button>
+      <button class="star ${on ? "on" : ""}" data-act="fav" data-i="${i}" aria-label="Favorit">${on ? "★" : "☆"}</button>
     </div></div>`;
 }
 // En klickhanterare per lista; listan med videor ligger i "list" så att knapparna slipper bära all data.
 function bindCards(el, list) {
-  el.onclick = e => {
+  if (!el) return;
+  el.onclick = async e => {
     const b = e.target.closest("button[data-act]"); if (!b) return;
     const v = list[+b.dataset.i]; if (!v) return;
     if (b.dataset.act === "play") singNow(v);
-    if (b.dataset.act === "add") askWho(v);
-    if (b.dataset.act === "fav") { toggleFav(v); b.classList.toggle("on", isFav(v.id)); b.textContent = isFav(v.id) ? "★" : "☆"; }
+    if (b.dataset.act === "add") addToQueue(v);
+    if (b.dataset.act === "fav" && await toggleFav(v)) {
+      const on = isFav(v.id, favWho); b.classList.toggle("on", on); b.textContent = on ? "★" : "☆";
+      if (view === "fav") renderFavs();
+    }
   };
 }
 const pick = v => ({ id: v.id, title: v.title, channel: v.channel, thumb: v.thumb, good: !!v.good });
@@ -255,7 +428,7 @@ function message(kind, retry) {
   if (retry) $("#retry").onclick = retry;
 }
 async function search(q) {
-  q = q.trim(); if (!q) return;
+  q = q.trim(); if (!q) return; lastSearch = q;
   $("#q").value = q; $("#q").blur();
   $("#results").innerHTML = '<div class="msg"><b>🔎</b>Letar karaoke…</div>';
   let items;
@@ -270,9 +443,9 @@ async function search(q) {
   } catch { return message("offline", () => search(q)); }
   recent = [q, ...recent.filter(x => x.toLowerCase() !== q.toLowerCase())].slice(0, 6); LS.set("recent", recent); renderRecent();
   if (!items.length) return message("empty");
-  lastResults = items;
-  $("#results").innerHTML = `<div class="grid">${items.map(cardHTML).join("")}</div>`;
-  bindCards($("#results"), items);
+  if (favWho && !favList(favWho)) await loadFavs(favWho);   // så att stjärnorna visar rätt
+  $("#results").innerHTML = `<div class="grid">${items.map((v, i) => cardHTML(v, i)).join("")}</div>`;
+  bindCards($("#results .grid"), items);
 }
 $("#form").onsubmit = e => { e.preventDefault(); search($("#q").value); };
 function renderRecent() {
@@ -281,82 +454,69 @@ function renderRecent() {
 $("#recent").onclick = e => { const b = e.target.closest(".chip"); if (b) search(recent[+b.dataset.i]); };
 
 /* ---------- Kö ---------- */
-let pendingAdd = null;
-function askWho(v) {
-  if (!singers.length) return addToQueue(v, "");
-  pendingAdd = v;
-  $("#whonames").innerHTML = singers.map((n, i) => `<button data-i="${i}">${esc(n)}</button>`).join("") + '<button data-i="-1">Alla 🎉</button>';
-  $("#who").hidden = false;
-}
-$("#whonames").onclick = e => {
-  const b = e.target.closest("button"); if (!b || !pendingAdd) return;
-  const i = +b.dataset.i; addToQueue(pendingAdd, i < 0 ? "Alla" : singers[i]);
-  pendingAdd = null; $("#who").hidden = true;
-};
-$("#whocancel").onclick = () => { pendingAdd = null; $("#who").hidden = true; };
-function addToQueue(v, who) {
-  queue.push({ ...pick(v), who }); saveQueue();
-  toast(queue.length === 1 ? "Tillagd! Den är först i kön 🎶" : `Tillagd i kön! Plats ${queue.length}`);
-}
-function singNow(v) { queue.unshift({ ...pick(v), who: "" }); saveQueue(); openPlayer(); }
-function renderQueue() {
-  const el = $("#v-ko");
-  if (!queue.length) {
-    el.innerHTML = '<div class="msg"><b>🎶</b>Kön är tom. Sök en låt och tryck på ＋ Kö!<br><button id="gosok">🔍 Sök en låt</button></div>';
-    $("#gosok").onclick = () => show("sok"); return;
+async function addToQueue(v) {
+  // Fjärrkontrollen lägger alltid till med sitt eget namn; på scenen väljer man vem som sjunger.
+  let who = isStage() ? null : me;
+  if (!who) {
+    if (!isStage()) return askMe();
+    who = rs.people.length ? await pickPerson("Vem ska sjunga?", { all: true }) : "";
+    if (who === null) return;
   }
-  el.innerHTML = `<button class="bigstart" id="startq">▶ Starta kön (${queue.length} ${queue.length === 1 ? "låt" : "låtar"})</button>` +
-    queue.map((v, i) => `<div class="row"><div class="num">${i + 1}</div>
-      <div class="thumb" style="background-image:url('${esc(v.thumb)}')"></div>
-      <div class="meta"><div class="title">${esc(v.title)}</div>${v.who ? `<span class="who">🎤 ${esc(v.who)}</span>` : ""}</div>
-      ${i > 0 ? `<button data-up="${i}" aria-label="Flytta upp">⬆️</button>` : ""}
-      <button data-rm="${i}" aria-label="Ta bort">✕</button></div>`).join("");
-  $("#startq").onclick = openPlayer;
-  el.onclick = e => {
-    const up = e.target.closest("[data-up]"), rm = e.target.closest("[data-rm]");
-    if (up) { const i = +up.dataset.up; [queue[i - 1], queue[i]] = [queue[i], queue[i - 1]]; saveQueue(); }
-    if (rm) { queue.splice(+rm.dataset.rm, 1); saveQueue(); }
+  const n = rs.queue.length + 1;
+  await queueOp({ op: "add", item: pick(v), who }, n === 1 ? "Tillagd! Den är först i kön 🎶" : `Tillagd i kön! Plats ${n}`);
+}
+async function singNow(v) { if (await queueOp({ op: "front", item: pick(v), who: "" })) openPlayer(); }
+async function renderQueue() {
+  const el = $("#v-ko"), q = rs.queue;
+  const top = isStage() ? shareHTML() : `<div class="remote-note">🎤 Låtarna spelas på iPaden. Lägg till med ＋ Kö!<button class="sharebtn" data-share="1">📤 Bjud in fler</button></div>`;
+  if (!q.length) {
+    el.innerHTML = top + '<div class="msg"><b>🎶</b>Kön är tom. Sök en låt och tryck på ＋ Kö!<br><button id="gosok">🔍 Sök en låt</button></div>';
+    $("#gosok").onclick = () => show("sok"); bindShare(el); return;
+  }
+  // Stjärnan på en rad sparar låten hos den som sjunger den, så favoriterna för alla i kön behövs.
+  const owners = [...new Set(q.map(v => rowOwner(v)).filter(Boolean))];
+  const draw = () => {
+    el.innerHTML = top + (isStage() ? `<button class="bigstart" id="startq">▶ Starta kön (${q.length} ${q.length === 1 ? "låt" : "låtar"})</button>` : "") +
+      q.map((v, i) => { const o = rowOwner(v), on = o && isFav(v.id, o); return `<div class="row"><div class="num">${i + 1}</div>
+        <div class="thumb" style="background-image:url('${esc(v.thumb)}')"></div>
+        <div class="meta"><div class="title">${esc(v.title)}</div>${v.who ? `<span class="who">🎤 ${esc(v.who)}</span>` : ""}</div>
+        <button class="star ${on ? "on" : ""}" data-star="${i}" aria-label="Favorit">${on ? "★" : "☆"}</button>
+        ${i > 0 ? `<button data-up="${i}" aria-label="Flytta upp">⬆️</button>` : ""}
+        <button data-rm="${i}" aria-label="Ta bort">✕</button></div>`; }).join("");
+    if ($("#startq")) $("#startq").onclick = openPlayer;
+    bindShare(el);
+  };
+  draw();
+  if (owners.some(o => !favList(o))) { await Promise.all(owners.map(loadFavs)); if (view === "ko" && rs.queue === q) draw(); }
+  el.onclick = async e => {
+    const up = e.target.closest("[data-up]"), rm = e.target.closest("[data-rm]"), st = e.target.closest("[data-star]");
+    if (up) queueOp({ op: "up", qid: q[+up.dataset.up].qid });
+    if (rm) queueOp({ op: "remove", qid: q[+rm.dataset.rm].qid });
+    if (st) { const v = q[+st.dataset.star]; if (await toggleFav(v, rowOwner(v) || undefined)) draw(); }
   };
 }
+const rowOwner = v => rs.people.find(p => sameName(p, v.who)) || null;
 
-/* ---------- Favoriter (sparas på servern så att Safari och hemskärmsappen ser samma) ---------- */
-function toggleFav(v) {
-  const on = isFav(v.id);
-  favs.items[v.id] = on ? { ...favs.items[v.id], del: true, t: Date.now() } : { ...pick(v), t: Date.now() };
-  LS.set("fav", favs); toast(on ? "Borttagen från favoriter" : "Sparad som favorit ⭐"); pushFavs();
+/* ---------- Dela: QR-kod på iPaden och länk som kan skickas vidare ---------- */
+function shareHTML() {
+  let svg = "";
+  try { const qr = qrcode(0, "M"); qr.addData(shareURL()); qr.make(); svg = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); } catch {}
+  return `<div class="share"><div class="qr">${svg}</div><div class="txt"><b>📱 Lägg till låtar från mobilen</b>
+    Skanna koden med kameran, eller skicka länken till någon.<br><button class="sharebtn" data-share="1">📤 Dela länken</button></div></div>`;
 }
-function mergeFav(a, b) {
-  const out = { ...(a.items || {}) };
-  for (const [id, v] of Object.entries(b.items || {})) if (!out[id] || (v.t || 0) > (out[id].t || 0)) out[id] = v;
-  return { items: out };
-}
-async function pushFavs() {
-  if (DEMO) return;
-  try {
-    const r = await fetch(API + "/fav/" + encodeURIComponent(famCode), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(favs) });
-    const j = await r.json(); if (j.ok) { favs = mergeFav(favs, j.doc); LS.set("fav", favs); }
-  } catch { /* sparas lokalt och skickas med nästa gång */ }
-}
-async function pullFavs() {
-  if (DEMO) return;
-  try {
-    const r = await fetch(API + "/fav/" + encodeURIComponent(famCode)); const j = await r.json();
-    if (j.ok) { favs = mergeFav(favs, j.doc); LS.set("fav", favs); if (view === "fav") renderFavs(); }
-  } catch {}
-}
-function renderFavs() {
-  const list = Object.values(favs.items).filter(v => !v.del).sort((a, b) => (b.t || 0) - (a.t || 0));
-  const el = $("#v-fav");
-  if (!list.length) { el.innerHTML = '<div class="msg"><b>⭐</b>Inga favoriter än. Tryck på ☆ vid en låt du gillar!</div>'; return; }
-  el.innerHTML = `<div class="grid">${list.map(cardHTML).join("")}</div>`;
-  bindCards(el, list);
+function bindShare(el) { el.querySelectorAll("[data-share]").forEach(b => b.onclick = shareLink); }
+async function shareLink() {
+  const url = shareURL();
+  // Dela-menyn (sms, mejl …) finns i Safari; annars kopieras länken.
+  if (navigator.share) { try { await navigator.share({ title: "Your Karaoke - Sjung!", text: "Välj låtar till karaoken 🎤", url }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
+  try { await navigator.clipboard.writeText(url); toast("Länken är kopierad 📋"); } catch { toast(url); }
 }
 
-/* ---------- Spelaren ---------- */
+/* ---------- Spelaren (bara på scenen) ---------- */
 // YouTube IFrame API laddas en gång. Spelaren skapas första gången den behövs.
-let yt = null, ytReady = null, playTimer = null;
+let yt = null, ytReady = null, playTimer = null, curQid = null, coverKind = null;
 // Utökat integritetsläge (youtube-nocookie): ingen personlig reklam, bra när en användare är ett barn.
-const HOST = new URLSearchParams(location.search).has("yt") ? "https://www.youtube.com" : "https://www.youtube-nocookie.com";
+const HOST = params.has("yt") ? "https://www.youtube.com" : "https://www.youtube-nocookie.com";
 function loadYT() {
   if (ytReady) return ytReady;
   ytReady = new Promise((resolve, reject) => {
@@ -379,27 +539,38 @@ async function getPlayer() {
   });
 }
 async function openPlayer() {
-  if (!queue.length) return show("ko");
+  if (!rs.queue.length) return show("ko");
   $("#player").hidden = false;
   showCover("loading");
   try { await getPlayer(); } catch { return showCover("offline"); }
-  yt.cueVideoById(queue[0].id);
-  showCover("start");
+  cueFirst();
+}
+function cueFirst() {
+  const cur = rs.queue[0];
+  if (!cur) { curQid = null; try { yt.stopVideo(); } catch {} return showCover("done"); }
+  curQid = cur.qid; yt.cueVideoById(cur.id); showCover("start");
+}
+// Kön kan ändras från mobilerna medan spelaren är öppen.
+function playerSync() {
+  updateBar();
+  const first = rs.queue[0];
+  if (coverKind === "done" && first) cueFirst();                      // ny låt efter att kön tog slut
+  else if (coverKind === "start" && (!first || first.qid !== curQid)) cueFirst();  // första låten flyttad/borttagen
 }
 function updateBar() {
-  const cur = queue[0], nxt = queue[1];
-  $("#pnow").textContent = cur ? "🎤 " + cur.title : "";
+  const cur = rs.queue.find(v => v.qid === curQid), nxt = rs.queue[cur ? rs.queue.indexOf(cur) + 1 : 0];
+  $("#pnow").textContent = cur ? "🎤 " + cur.title + (cur.who ? " (" + cur.who + ")" : "") : "";
   $("#pnext").textContent = nxt ? "Sen: " + nxt.title + (nxt.who ? " (" + nxt.who + ")" : "") : "Sist i kön";
 }
 // Startskylten. Låten startar först när någon trycker, eftersom Safari på iPad kräver ett tryck för ljud.
 function showCover(kind) {
-  const c = $("#cover"), cur = queue[0];
-  $("#hint").hidden = true; updateBar();
+  const c = $("#cover"), cur = rs.queue[0];
+  coverKind = kind; $("#hint").hidden = true; updateBar();
   c.style.backgroundImage = cur && kind === "start" ? `url('${cur.thumb}')` : "none";
   if (kind === "loading") c.innerHTML = '<div class="song">Laddar…</div>';
   if (kind === "offline") c.innerHTML = '<div class="turn">📡</div><div class="song">Ingen kontakt med YouTube. Kolla wifi!</div><button class="alt" id="cretry">🔄 Försök igen</button>';
-  if (kind === "done") c.innerHTML = '<div class="turn">🎉 Kön är slut!</div><div class="song">Bra sjungit!</div><button class="alt" id="cmore">🔍 Sök fler låtar</button>';
-  if (kind === "start") c.innerHTML = `<div class="turn">${cur.who ? esc(cur.who) + "s tur!" : "Dags att sjunga!"}</div>
+  if (kind === "done") c.innerHTML = '<div class="turn">🎉 Kön är slut!</div><div class="song">Bra sjungit! Lägg till fler låtar, så dyker de upp här.</div><button class="alt" id="cmore">🔍 Sök fler låtar</button>';
+  if (kind === "start") c.innerHTML = `<div class="turn">${cur.who && cur.who !== "Alla" ? esc(cur.who) + "s tur!" : "Dags att sjunga!"}</div>
     <div class="song">${esc(cur.title)}</div><button class="go" id="cgo">▶<small>Starta</small></button>`;
   c.hidden = false;
   const go = $("#cgo"), more = $("#cmore"), retry = $("#cretry");
@@ -408,7 +579,7 @@ function showCover(kind) {
   if (retry) retry.onclick = openPlayer;
 }
 function startSong() {
-  $("#cover").hidden = true;
+  $("#cover").hidden = true; coverKind = "playing";
   goFullscreen();
   yt.playVideo();   // anropas direkt i tryckhändelsen
   // Om Safari ändå inte släpper igenom starten: be barnet trycka på själva videon.
@@ -426,25 +597,27 @@ function onState(e) {
   if (e.data === YT.PlayerState.PLAYING || e.data === YT.PlayerState.BUFFERING) $("#hint").hidden = true;
   if (e.data === YT.PlayerState.ENDED) nextSong();
 }
-function nextSong() {
+async function nextSong() {
   clearTimeout(playTimer);
-  queue.shift(); saveQueue();
-  if (!queue.length) { yt.stopVideo(); return showCover("done"); }
-  yt.cueVideoById(queue[0].id); showCover("start");
+  const qid = curQid;
+  // Ta bort låten lokalt direkt så att nästa visas utan väntan; servern tar bara bort den om den fortfarande ligger först.
+  rs.queue = rs.queue.filter(v => v.qid !== qid); renderBadge();
+  cueFirst();
+  if (qid) await queueOp({ op: "next", qid });
 }
 // 100 = borttagen, 101/150 = ägaren tillåter inte inbäddning, 2/5/153 = övriga fel. Alla: hoppa vidare.
-// Spelaren kan rapportera samma fel flera gånger, så varje video hanteras bara en gång.
-let failedId = null;
+// Spelaren kan rapportera samma fel flera gånger, så varje låt i kön hanteras bara en gång.
+let failedQid = null;
 function onYTError(e) {
-  const cur = queue[0];
-  if (!cur || cur.id === failedId) return;
-  failedId = cur.id;
+  const cur = rs.queue.find(v => v.qid === curQid);
+  if (!cur || cur.qid === failedQid) return;
+  failedQid = cur.qid;
   if ([100, 101, 150].includes(e.data) && !DEMO) fetch(API + "/trasig/" + cur.id, { method: "POST" }).catch(() => {});
   toast("Den här låten går inte att spela här. Vi tar nästa! ⏭");
-  setTimeout(() => { if (queue[0] && queue[0].id === failedId) nextSong(); }, 1200);
+  setTimeout(() => { if (curQid === failedQid) nextSong(); }, 1200);
 }
 function closePlayer() {
-  clearTimeout(playTimer);
+  clearTimeout(playTimer); coverKind = null;
   try { yt && yt.pauseVideo(); } catch {}
   $("#player").hidden = true;
   if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
@@ -460,22 +633,45 @@ $("#pclose").onclick = closePlayer;
 $("#pskip").onclick = nextSong;
 
 /* ---------- Inställningar ---------- */
-function renderSingers() {
-  $("#singerlist").innerHTML = singers.length ? singers.map((n, i) => `<button class="x" data-i="${i}">${esc(n)} ✕</button>`).join("") : '<span class="chan">Inga namn. Då frågar appen inte vem som sjunger.</span>';
+function renderSettings() {
+  document.querySelectorAll("#role button").forEach(b => b.classList.toggle("on", b.dataset.role === role));
+  $("#singerlist").innerHTML = rs.people.length ? rs.people.map((n, i) => `<button class="x" data-i="${i}">${esc(n)} ✕</button>`).join("") : '<span class="chan">Inga namn än.</span>';
+  $("#famcode").value = room;
 }
-$("#gear").onclick = () => { renderSingers(); $("#famcode").value = famCode; $("#settings").hidden = false; };
+$("#gear").onclick = () => { renderSettings(); $("#settings").hidden = false; };
 $("#setclose").onclick = () => $("#settings").hidden = true;
-$("#singerlist").onclick = e => { const b = e.target.closest("button"); if (!b) return; singers.splice(+b.dataset.i, 1); LS.set("singers", singers); renderSingers(); };
-$("#addsinger").onclick = () => { const n = $("#newsinger").value.trim(); if (!n) return; singers.push(n); LS.set("singers", singers); $("#newsinger").value = ""; renderSingers(); };
-$("#savecode").onclick = () => {
+$("#setshare").onclick = shareLink;
+$("#role").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  role = b.dataset.role; LS.set("role", role); renderSettings(); renderMe();
+  if (!isStage() && !me) askMe();
+  show(view);  // ritar om korten (▶ Sjung finns bara på scenen)
+  if (lastSearch) search(lastSearch);
+};
+$("#singerlist").onclick = async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const name = rs.people[+b.dataset.i];
+  if (!confirm(`Ta bort ${name}? Favoriterna sparas om personen läggs till igen.`)) return;
+  try { applyState(await api("/personer", { op: "remove", name })); renderSettings(); } catch { toast(OFFLINE); }
+};
+$("#addsinger").onclick = async () => { const n = $("#newsinger").value.trim(); if (!n) return; if (await addPerson(n)) { $("#newsinger").value = ""; renderSettings(); } };
+$("#savecode").onclick = async () => {
   const c = $("#famcode").value.trim().toLowerCase();
-  if (!/^[a-z0-9-]{6,40}$/.test(c)) return toast("Koden: 6–40 tecken, a–z, 0–9 och -");
-  famCode = c; LS.set("famcode", c); favs = { items: {} }; LS.set("fav", favs); pullFavs(); toast("Familjekoden sparad");
+  if (!CODE_RE.test(c)) return toast("Koden: 6–40 tecken, a–z, 0–9 och -");
+  room = c; LS.set("famcode", c); rs = { queue: [], people: [], rev: -1 };
+  for (const k in favCache) delete favCache[k];
+  await refresh(); renderSettings(); toast("Sällskapets kod sparad");
 };
 
 /* ---------- Start ---------- */
-renderBadge(); renderRecent(); pullFavs();
-document.addEventListener("visibilitychange", () => { if (!document.hidden) pullFavs(); });
+// Namn som sparades lokalt i första versionen flyttas till servern en gång.
+(async () => {
+  await refresh();
+  const old = LS.get("singers", null);
+  if (old && old.length) { for (const n of old) await addPerson(n); LS.set("singers", []); }
+  renderMe();
+})();
+renderBadge(); renderRecent();
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 </body>
