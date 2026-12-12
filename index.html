@@ -145,6 +145,27 @@
   .confetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 3; }
   .confetti i { position: absolute; top: -40px; font-style: normal; font-size: 32px; animation: fall linear forwards; }
   @keyframes fall { to { transform: translateY(110vh) rotate(540deg); } }
+  /* Inspiration: de 3 senaste slumplåtarna från scenen */
+  .inspo { background: var(--panel); border-radius: var(--r); padding: 12px; margin: 8px 0 14px; }
+  .inspo h3 { margin: 0 0 10px; font-size: 20px; }
+  .igrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .icard { background: var(--card); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }
+  .icard .title { font-size: 16px; padding: 6px 8px 0; flex: 1; }
+  .icard button { margin: 8px; background: var(--green); font-weight: 800; font-size: 17px; white-space: nowrap; }
+  .nowbadge { position: absolute; left: 6px; top: 6px; background: var(--red); color: #fff; font-size: 13px; font-weight: 800; border-radius: 99px; padding: 2px 8px; animation: blink 1.2s infinite; }
+  @keyframes blink { 50% { opacity: .45; } }
+  #inspotag { position: absolute; z-index: 2; left: 14px; top: 60px; background: rgba(250,204,21,.95); color: #2a1650; font-weight: 900; font-size: 22px; border-radius: 99px; padding: 10px 20px; pointer-events: none; max-width: 80%; }
+  #inspotag[hidden] { display: none; }
+  /* "Du är näst!": hela mobilskärmen blinkar i personens färg (iOS Safari kan inte vibrera) */
+  #nextflash { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; text-align: center; padding: 24px;
+    color: #fff; animation: flash 0.8s steps(2, jump-none) infinite; }
+  #nextflash[hidden] { display: none; }
+  @keyframes flash { 50% { background-color: #160b2c; } }
+  #nextflash .big { font-size: 54px; font-weight: 900; text-shadow: 0 3px 0 rgba(0,0,0,.3); }
+  #nextflash .song { font-size: 22px; font-weight: 700; }
+  #nextflash .av { font-size: 90px; box-shadow: 0 0 0 6px #fff; }
+  #nextflash button { background: #fff; color: #2a1650; font-weight: 900; font-size: 24px; min-height: 72px; padding: 0 30px; }
+  @media (max-width: 600px) { .igrid { grid-template-columns: 1fr; } .icard { flex-direction: row; align-items: center; } .icard .thumb { width: 90px; flex: none; } .icard .title { padding: 0 8px; min-width: 0; } .icard button { font-size: 15px; padding: 0 10px; margin: 6px; flex: none; } }
   /* Sällskap: vem är jag, dela, QR */
   .me { background: var(--pink); font-weight: 800; min-height: 56px; white-space: nowrap; }
   .me[hidden] { display: none; }
@@ -198,6 +219,7 @@
 
 <main>
   <section class="view" id="v-sok">
+    <div id="inspo"></div>
     <form class="search" id="form" autocomplete="off">
       <input id="q" type="search" placeholder="Vilken låt vill du sjunga?" enterkeyhint="search">
       <button type="submit">Sök</button>
@@ -217,6 +239,7 @@
     <div id="count" hidden></div>
     <div id="banner" hidden></div>
     <div id="nextup" hidden></div>
+    <div id="inspotag" hidden></div>
     <button id="exitcin" hidden aria-label="Visa knapparna">⤡ Knappar</button>
   </div>
   <div id="bar">
@@ -236,6 +259,7 @@
   <button class="cancel" id="voteclose">Hoppa över</button>
 </div></div>
 <input type="file" id="photofile" accept="image/*" hidden>
+<div id="nextflash" hidden></div>
 
 <!-- Ett ark för alla "välj person"-frågor: vem sjunger, vem är du, vems favorit -->
 <div class="sheet" id="who" hidden><div>
@@ -287,7 +311,7 @@ let role = LS.get("role", "scen");
 let me = LS.get("me", "");                       // fjärrkontrollens person
 let favWho = LS.get("favwho", "");               // vems favoriter som visas/stjärnmärks
 let recent = LS.get("recent", []), lastSearch = "";
-let rs = { queue: [], people: [], rev: -1, settings: { fair: true }, vote: null, photos: {} };  // sällskapets läge från servern
+let rs = { queue: [], people: [], rev: -1, settings: { fair: true }, vote: null, photos: {}, inspo: { list: [], now: null } };  // sällskapets läge från servern
 const favCache = {};                             // namn (gemener) -> [låtar]
 const isStage = () => role === "scen";
 const shareURL = () => location.origin + location.pathname + "?rum=" + encodeURIComponent(room);
@@ -305,8 +329,37 @@ function avatar(name, cls = "") {
   if (!name || name === "Alla") return `<span class="av ${cls}" style="background:#a855f7">🎉</span>`;
   const key = name.toLowerCase(), v = rs.photos && rs.photos[key];
   if (v) return `<img class="av ${cls}" alt="" src="${API}/rum/${encodeURIComponent(room)}/foto/${encodeURIComponent(key)}?v=${v}">`;
-  const c = COLORS[[...key].reduce((a, ch) => a + ch.charCodeAt(0), 0) % COLORS.length];
-  return `<span class="av ${cls}" style="background:${c}">${esc(name[0].toUpperCase())}</span>`;
+  return `<span class="av ${cls}" style="background:${personColor(name)}">${esc(name[0].toUpperCase())}</span>`;
+}
+const personColor = name => COLORS[[...String(name || "").toLowerCase()].reduce((a, ch) => a + ch.charCodeAt(0), 0) % COLORS.length];
+
+/* ---------- Inspiration på mobilerna och "Du är näst!" ---------- */
+// De 3 senaste slumplåtarna från scenen, med en knapp som lägger låten i kön med ens eget namn.
+function renderInspo() {
+  const el = $("#inspo"), list = rs.inspo.list || [];
+  if (!list.length) { el.innerHTML = ""; return; }
+  el.innerHTML = `<div class="inspo"><h3>🎲 Inspiration från scenen</h3><div class="igrid">${list.map((v, i) => `<div class="icard">
+    <div class="thumb" style="background-image:url('${esc(v.thumb)}')">${rs.inspo.now === v.id ? '<span class="nowbadge">▶ Spelas nu</span>' : ""}</div>
+    <div class="title">${esc(v.title)}</div><button data-i="${i}">🎤 Sjung låten</button></div>`).join("")}</div></div>`;
+  el.onclick = e => { const b = e.target.closest("button[data-i]"); if (b) addToQueue(list[+b.dataset.i]); };
+}
+// Mobilen blinkar i personens färg när den är näst på tur, och igen när det är dags. Visas en gång per låt.
+function nextSync() {
+  const box = $("#nextflash");
+  if (isStage() || !me) { box.hidden = true; return; }
+  const [cur, nxt] = rs.queue;
+  let key = "", big = "", song = null;
+  if (nxt && sameName(nxt.who, me)) { key = "next:" + nxt.qid; big = "Du är näst!"; song = nxt; }
+  if (cur && sameName(cur.who, me)) { key = "turn:" + cur.qid; big = "Din tur! 🎤"; song = cur; }
+  if (!key || LS.get("flashed", "") === key) { if (!key) box.hidden = true; return; }
+  if (!box.hidden && box.dataset.key === key) return;
+  box.dataset.key = key;
+  box.style.backgroundColor = personColor(me);
+  box.innerHTML = `${avatar(me)}<div class="big">${big}</div><div class="song">${esc(song.title)}</div>
+    <div class="song">${big.startsWith("Din") ? "Gå till scenen och tryck ▶" : "Gör dig redo, du sjunger efter den här låten"}</div>
+    <button id="flashok">👍 OK!</button>`;
+  box.hidden = false;
+  $("#flashok").onclick = () => { LS.set("flashed", key); box.hidden = true; };
 }
 
 let toastTimer;
@@ -333,8 +386,10 @@ async function refresh() {
 function applyState(j) {
   if (!j || !j.queue) return;
   const changed = j.rev !== rs.rev;
-  rs = { queue: j.queue, people: j.people, rev: j.rev, settings: j.settings || { fair: true }, vote: j.vote || null, photos: j.photos || {} };
-  renderBadge(); renderMe(); voteSync();
+  rs = { queue: j.queue, people: j.people, rev: j.rev, settings: j.settings || { fair: true }, vote: j.vote || null, photos: j.photos || {},
+    inspo: j.inspo || { list: [], now: null } };
+  renderBadge(); renderMe(); voteSync(); nextSync();
+  if (changed) renderInspo();
   if (changed && view === "ko") renderQueue();
   if (changed && view === "fav") renderFavs();
   if (!$("#player").hidden) playerSync();
@@ -537,8 +592,11 @@ async function renderQueue() {
   const el = $("#v-ko"), q = rs.queue;
   const top = isStage() ? shareHTML() : `<div class="remote-note">🎤 Låtarna spelas på iPaden. Lägg till med ＋ Kö!<button class="sharebtn" data-share="1">📤 Bjud in fler</button></div>`;
   if (!q.length) {
-    el.innerHTML = top + '<div class="msg"><b>🎶</b>Kön är tom. Sök en låt och tryck på ＋ Kö!<br><button id="gosok">🔍 Sök en låt</button></div>';
-    $("#gosok").onclick = () => show("sok"); bindShare(el); return;
+    el.innerHTML = top + '<div class="msg"><b>🎶</b>Kön är tom. Sök en låt och tryck på ＋ Kö!<br><button id="gosok">🔍 Sök en låt</button>' +
+      (isStage() ? ' <button id="goinspo">🎲 Spela inspiration</button>' : "") + '</div>';
+    $("#gosok").onclick = () => show("sok"); bindShare(el);
+    if ($("#goinspo")) $("#goinspo").onclick = openPlayer;
+    return;
   }
   // Stjärnan på en rad sparar låten hos den som sjunger den, så favoriterna för alla i kön behövs.
   const owners = [...new Set(q.map(v => rowOwner(v)).filter(Boolean))];
@@ -606,7 +664,6 @@ async function getPlayer() {
   });
 }
 async function openPlayer() {
-  if (!rs.queue.length) return show("ko");
   $("#player").hidden = false;
   showCover("loading");
   try { await getPlayer(); } catch { return showCover("offline"); }
@@ -614,18 +671,73 @@ async function openPlayer() {
 }
 function cueFirst() {
   const cur = rs.queue[0];
-  if (!cur) { curQid = null; try { yt.stopVideo(); } catch {} return showCover("done"); }
+  if (cur && inspoMode) stopInspiration();
+  if (!cur) {
+    curQid = null;
+    // Kön är slut: har spelaren redan startats med ett tryck spelas inspiration direkt, annars behövs ett tryck.
+    if (playedOnce) return playInspiration();
+    try { yt.stopVideo(); } catch {} return showCover("done");
+  }
   curQid = cur.qid; yt.cueVideoById(cur.id); showCover("start");
+}
+
+/* ---------- Inspiration på scenen ----------
+   När kön är tom spelar iPaden slumpade låtar ur sällskapets favoriter och senast sjungna (ingen sökkvot).
+   Finns för få används några vanliga karaokesökningar, som servern cachar i 7 dygn.
+   En riktig kölåt tar över direkt: inspirationen stoppas och "Elsas tur!" visas. */
+const FALLBACK_QUERIES = ["barnlåtar", "disney", "melodifestivalen", "pop hits"];
+let inspoMode = false, inspoItem = null, playedOnce = false, inspoFails = 0, poolCache = null;
+async function inspoPool() {
+  if (poolCache && Date.now() - poolCache.t < 60000) return poolCache.items;
+  let items = [];
+  try { items = (await api("/pool")).items || []; } catch {}
+  if (items.length < 5 && DEMO) items = items.concat(DEMO_ITEMS);
+  else if (items.length < 5) {
+    const q = FALLBACK_QUERIES[Math.floor(Math.random() * FALLBACK_QUERIES.length)];
+    try { const j = await (await fetch(API + "/sok?q=" + encodeURIComponent(q))).json(); if (j.ok) items = items.concat(j.items.filter(v => v.good)); } catch {}
+  }
+  poolCache = { t: Date.now(), items };
+  return items;
+}
+let inspoBusy = false;
+async function playInspiration() {
+  if (inspoBusy) return;                                   // slut på låten och Nästa samtidigt ska ge en låt, inte två
+  inspoBusy = true;
+  try { await pickAndPlayInspiration(); } finally { inspoBusy = false; }
+}
+async function pickAndPlayInspiration() {
+  const pool = await inspoPool();
+  if (rs.queue.length) return cueFirst();                  // någon hann lägga till en låt
+  const recentIds = new Set([...(rs.inspo.list || []).map(v => v.id), inspoItem && inspoItem.id]);
+  const fresh = pool.filter(v => !recentIds.has(v.id));
+  const pickFrom = fresh.length ? fresh : pool;
+  if (!pickFrom.length || inspoFails > 4) { inspoMode = false; inspoFails = 0; $("#inspotag").hidden = true; try { yt.stopVideo(); } catch {} return showCover("done"); }
+  inspoItem = pickFrom[Math.floor(Math.random() * pickFrom.length)];
+  inspoMode = true; coverKind = "inspo"; curQid = null;
+  $("#cover").hidden = true; $("#banner").hidden = true; $("#nextup").hidden = true;
+  $("#inspotag").textContent = "🎲 Inspiration – vill du sjunga den? Tryck 🎤 Sjung låten i mobilen!";
+  $("#inspotag").hidden = false;
+  try { yt.unMute(); yt.loadVideoById(inspoItem.id); } catch {}
+  updateBar(); watchStart();
+  api("/inspo", { op: "play", item: pick(inspoItem) }).then(applyState).catch(() => {});
+}
+function stopInspiration() {
+  if (!inspoMode) return;
+  inspoMode = false; $("#inspotag").hidden = true;
+  try { yt.pauseVideo(); } catch {}
+  api("/inspo", { op: "stop" }).then(applyState).catch(() => {});
 }
 // Kön kan ändras från mobilerna medan spelaren är öppen.
 function playerSync() {
   updateBar();
   const first = rs.queue[0];
-  if (coverKind === "done" && first) cueFirst();                      // ny låt efter att kön tog slut
+  if (inspoMode && first) cueFirst();                                 // riktig kölåt tar över direkt
+  else if (coverKind === "done" && first) cueFirst();                 // ny låt efter att kön tog slut
   else if (coverKind === "start" && (!first || first.qid !== curQid)) cueFirst();  // första låten flyttad/borttagen
   else if (coverKind === "vote") drawVote();
 }
 function updateBar() {
+  if (inspoMode && inspoItem) { $("#pnow").textContent = "🎲 Inspiration: " + inspoItem.title; $("#pnext").textContent = "Lägg till en låt, så tar den över direkt"; return; }
   const cur = rs.queue.find(v => v.qid === curQid), nxt = rs.queue[cur ? rs.queue.indexOf(cur) + 1 : 0];
   $("#pnow").textContent = cur ? "🎤 " + cur.title + (cur.who ? " (" + cur.who + ")" : "") : "";
   $("#pnext").textContent = nxt ? "Sen: " + nxt.title + (nxt.who ? " (" + nxt.who + ")" : "") : "Sist i kön";
@@ -638,12 +750,13 @@ function showCover(kind) {
   c.style.backgroundImage = cur && kind === "start" ? `url('${cur.thumb}')` : "none";
   if (kind === "loading") c.innerHTML = '<div class="song">Laddar…</div>';
   if (kind === "offline") c.innerHTML = '<div class="turn">📡</div><div class="song">Ingen kontakt med YouTube. Kolla wifi!</div><button class="alt" id="cretry">🔄 Försök igen</button>';
-  if (kind === "done") c.innerHTML = '<div class="turn">🎉 Kön är slut!</div><div class="song">Bra sjungit! Lägg till fler låtar, så dyker de upp här.</div><button class="alt" id="cmore">🔍 Sök fler låtar</button>';
+  if (kind === "done") c.innerHTML = '<div class="turn">🎶 Kön är tom just nu</div><div class="song">Lägg till fler låtar, så dyker de upp här.</div><button class="go" id="cinspo">🎲<small>Inspiration</small></button><button class="alt" id="cmore">🔍 Sök fler låtar</button>';
   if (kind === "start") c.innerHTML = `${avatar(cur.who, "big-av")}<div class="turn">${turnText(cur.who)}</div>
     <div class="song">${esc(cur.title)}</div><button class="go" id="cgo">▶<small>Starta</small></button>`;
   c.hidden = false;
-  const go = $("#cgo"), more = $("#cmore"), retry = $("#cretry");
+  const go = $("#cgo"), more = $("#cmore"), retry = $("#cretry"), insp = $("#cinspo");
   if (go) go.onclick = startSong;
+  if (insp) insp.onclick = () => { playedOnce = true; inspoFails = 0; playInspiration(); };
   if (more) more.onclick = () => { closePlayer(); show("sok"); };
   if (retry) retry.onclick = openPlayer;
 }
@@ -652,6 +765,7 @@ function showCover(kind) {
    Vid noll spolas den till början och ljudet slås på. */
 let countTimer = null;
 function startSong() {
+  playedOnce = true;
   const cur = rs.queue[0];
   $("#cover").hidden = true; coverKind = "count";
   goFullscreen();
@@ -684,7 +798,9 @@ function watchStart() {
 }
 function onState(e) {
   if (e.data === YT.PlayerState.PLAYING || e.data === YT.PlayerState.BUFFERING) { if (!/Inget ljud/.test($("#hint").textContent)) $("#hint").hidden = true; }
+  if (e.data === YT.PlayerState.PLAYING && inspoMode) inspoFails = 0;
   if (e.data === YT.PlayerState.ENDED && coverKind === "playing") startVote();
+  if (e.data === YT.PlayerState.ENDED && inspoMode) playInspiration();
 }
 // Namnskylt de första 10 sekunderna och "Nästa:" de sista 25 sekunderna av låten.
 setInterval(() => {
@@ -774,6 +890,7 @@ $("#voteclose").onclick = () => { if (rs.vote) LS.set("voted", rs.vote.qid); $("
 // Spelaren kan rapportera samma fel flera gånger, så varje låt i kön hanteras bara en gång.
 let failedQid = null;
 function onYTError(e) {
+  if (inspoMode) { inspoFails++; if (inspoItem && [100, 101, 150].includes(e.data)) fetch(API + "/trasig/" + inspoItem.id, { method: "POST" }).catch(() => {}); return void setTimeout(playInspiration, 800); }
   const cur = rs.queue.find(v => v.qid === curQid);
   if (!cur || cur.qid === failedQid) return;
   failedQid = cur.qid;
@@ -782,6 +899,7 @@ function onYTError(e) {
   setTimeout(() => { if (curQid === failedQid) nextSong(); }, 1200);
 }
 function closePlayer() {
+  stopInspiration(); playedOnce = false;
   clearTimeout(playTimer); clearInterval(countTimer); clearInterval(voteTimer); coverKind = null;
   $("#count").hidden = true; $("#banner").hidden = true; $("#nextup").hidden = true;
   if (rs.vote) api("/rost", { op: "end" }).catch(() => {});
@@ -810,7 +928,7 @@ $("#pfull").onclick = () => setCinema(true);
 $("#exitcin").onclick = () => setCinema(false);
 ["fullscreenchange", "webkitfullscreenchange"].forEach(ev => document.addEventListener(ev, () => { if (!fsEl() && $("#player").classList.contains("cinema") && !matchMedia("(display-mode: standalone)").matches) setCinema(false); }));
 $("#pclose").onclick = closePlayer;
-$("#pskip").onclick = nextSong;
+$("#pskip").onclick = () => inspoMode ? playInspiration() : nextSong();
 
 /* ---------- Bilder ---------- */
 // Bilden skalas ner i mobilen/iPaden till 256×256 px innan den skickas, så den blir liten (~20 kB).

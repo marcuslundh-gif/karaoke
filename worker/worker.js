@@ -12,6 +12,8 @@
 //   POST /rum/<kod>/installningar {fair}   rättvis turordning av/på
 //   POST /rum/<kod>/rost      {op:"start",qid} | {op:"cast",dev,n} | {op:"end"}   publikens stjärnor
 //   GET/POST /rum/<kod>/foto/<namn>   personens bild (JPEG 256 px, bara under hemlig kod)
+//   POST /rum/<kod>/inspo     {op:"play",item} | {op:"stop"}   inspiration när kön är tom (3 senaste)
+//   GET  /rum/<kod>/pool      allas favoriter + senast sjungna, att slumpa inspiration ur
 //   POST /rum/<ny kod>/flytta {from}  flytta personer, kö och favoriter till en ny hemlig kod
 //   POST /trasig/<videoId>    appen rapporterar en video som inte gick att spela (fel 101/150 m.fl.)
 
@@ -103,7 +105,7 @@ async function search(q, env, json) {
 /* ---------- Sällskap (Durable Object) ----------
    Ett objekt per sällskapskod. Allt för sällskapet ligger på ett ställe och varje anrop körs i tur och ordning,
    så fem mobiler som lägger till samtidigt tappar inga låtar (KV kan ta 60 s att synka och tål 1 skrivning/s per nyckel). */
-const MAX_QUEUE = 100, MAX_PEOPLE = 20, MAX_FAV = 300, MAX_PHOTO = 150000, VOTE_SECONDS = 20;
+const MAX_QUEUE = 100, MAX_PEOPLE = 20, MAX_FAV = 300, MAX_HISTORY = 30, MAX_INSPO = 3, MAX_PHOTO = 150000, VOTE_SECONDS = 20;
 // Koden som står i appens öppna källkod. Där sparas inga bilder, eftersom vem som helst kan läsa koden.
 const PUBLIC_CODES = ["lundh-karaoke-4b7e21"];
 const cleanName = s => String(s || "").replace(/[<>]/g, "").trim().slice(0, 14);
@@ -128,20 +130,21 @@ export class Room {
   constructor(ctx) { this.st = ctx.storage; }
 
   async state() {
-    const m = await this.st.get(["queue", "people", "rev", "settings", "vote", "photos"]);
+    const m = await this.st.get(["queue", "people", "rev", "settings", "vote", "photos", "inspo"]);
     return { queue: m.get("queue") || [], people: m.get("people") || [], rev: m.get("rev") || 0,
-      settings: { fair: true, ...(m.get("settings") || {}) }, vote: m.get("vote") || null, photos: m.get("photos") || {} };
+      settings: { fair: true, ...(m.get("settings") || {}) }, vote: m.get("vote") || null, photos: m.get("photos") || {},
+      inspo: m.get("inspo") || { list: [], now: null } };
   }
   async save(s) {
     s.rev++;
-    await this.st.put({ queue: s.queue, people: s.people, rev: s.rev, settings: s.settings, vote: s.vote, photos: s.photos });
+    await this.st.put({ queue: s.queue, people: s.people, rev: s.rev, settings: s.settings, vote: s.vote, photos: s.photos, inspo: s.inspo });
     return s;
   }
   // Röstningen skickas med hur många sekunder som återstår, så att enheternas klockor inte spelar roll.
   view(s) {
     const v = s.vote && { ...s.vote, left: Math.max(0, Math.round((s.vote.until - Date.now()) / 1000)), count: Object.keys(s.vote.votes || {}).length };
     if (v) { const n = Object.values(v.votes || {}); v.avg = n.length ? n.reduce((a, b) => a + b, 0) / n.length : 0; delete v.votes; }
-    return { ok: true, queue: s.queue, people: s.people, rev: s.rev, settings: s.settings, vote: v, photos: s.photos };
+    return { ok: true, queue: s.queue, people: s.people, rev: s.rev, settings: s.settings, vote: v, photos: s.photos, inspo: s.inspo };
   }
 
   async fetch(req) {
@@ -170,7 +173,14 @@ export class Room {
         else s.queue.splice(s.settings.fair ? fairIndex(s.queue, entry.who) : s.queue.length, 0, entry);
       } else if (body.op === "remove" || body.op === "next") {
         // "next" tar bara bort låten om den fortfarande ligger först, så två tryck på Nästa hoppar inte över två låtar.
-        if (i >= 0 && (body.op === "remove" || i === 0)) s.queue.splice(i, 1);
+        if (i >= 0 && (body.op === "remove" || i === 0)) {
+          const [gone] = s.queue.splice(i, 1);
+          // Sjungna låtar sparas som historik; de blir inspiration när kön är tom.
+          if (body.op === "next") {
+            const hist = ((await this.st.get("historik")) || []).filter(h => h.id !== gone.id);
+            await this.st.put("historik", [cleanItem(gone), ...hist].slice(0, MAX_HISTORY));
+          }
+        }
       } else if (body.op === "up") {
         if (i > 0) [s.queue[i - 1], s.queue[i]] = [s.queue[i], s.queue[i - 1]];
       } else return bad("bad op");
@@ -186,6 +196,24 @@ export class Room {
         delete s.photos[name.toLowerCase()]; await this.st.delete("foto:" + name.toLowerCase());
       }
       return out(this.view(await this.save(s)));
+    }
+
+    // Inspiration: när kön är tom spelar scenen slumpade låtar. De 3 senaste visas på mobilerna med "Sjung låten".
+    if (what === "inspo" && req.method === "POST") {
+      if (body.op === "play") {
+        const item = cleanItem(body.item); if (!item) return bad("bad item");
+        s.inspo = { list: [item, ...s.inspo.list.filter(v => v.id !== item.id)].slice(0, MAX_INSPO), now: item.id };
+      } else if (body.op === "stop") s.inspo = { ...s.inspo, now: null };
+      else return bad("bad op");
+      return out(this.view(await this.save(s)));
+    }
+    // Låtar att slumpa inspiration ur: allas favoriter och de senast sjungna.
+    if (what === "pool") {
+      const seen = new Set(), items = [];
+      const add = list => { for (const v of list || []) if (v && !seen.has(v.id)) { seen.add(v.id); items.push(v); } };
+      for (const p of s.people) add(await this.st.get("fav:" + p.toLowerCase()));
+      add(await this.st.get("historik"));
+      return out({ ok: true, items });
     }
 
     if (what === "installningar" && req.method === "POST") {
