@@ -67,3 +67,10 @@ För att testa mot en lokal Worker (`npx wrangler dev` i `worker/`), skriv i kon
 - Alla som har sällskapets kod eller länk kan se bilderna, men ingen annan.
 - Standardkoden står i den öppna källkoden, och därför tar servern inte emot bilder under den koden. Första gången någon lägger till en bild skapar appen en hemlig kod (`k-` och 16 slumpade tecken) och flyttar dit personer, kö och favoriter. Mobilerna behöver då skanna den nya QR-koden.
 - När en person tas bort tas bilden också bort.
+
+## Inspiration och "Du är näst!"
+
+- När kön är tom spelar iPaden slumpade låtar ur sällskapets favoriter och de 30 senast sjungna. Det kostar ingen sökkvot. Finns färre än 5 används några vanliga sökningar (barnlåtar, disney, melodifestivalen, pop hits) som servern cachar i 7 dygn. Har spelaren inte startats med ett tryck än visas knappen 🎲 Inspiration.
+- De 3 senaste inspirationslåtarna visas överst i Sök på alla enheter, med knappen **🎤 Sjung låten**. Låten läggs då i kön med ens eget namn.
+- En riktig kölåt tar över direkt: inspirationen stoppas och "Elsas tur!" visas. Ingen röstning görs efter inspirationslåtar.
+- På mobilen blinkar hela skärmen i personens färg med "Du är näst!" när ens låt ligger på plats 2, och med "Din tur!" när den ligger först. Varje skylt visas en gång per låt och stängs med 👍 OK. iOS Safari kan inte vibrera, så signalen är bara visuell.
